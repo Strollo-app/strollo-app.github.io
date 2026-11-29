@@ -694,6 +694,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 .zcard{padding:14px}.zhead{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:10px}.zhead b{display:block;font-size:15.5px;margin-top:2px}.zhead .chip{white-space:nowrap;flex:none}
 .zmapbox{height:230px;border-radius:12px;overflow:hidden;background:#E8EEF0;z-index:0}
 .zlab{background:none;border:0}.zlab span{display:inline-block;transform:translate(-50%,-50%);white-space:nowrap;color:#fff;font:600 12px/1 var(--f-body,system-ui);padding:5px 8px;border-radius:999px;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+.znd{border:1px solid var(--line,#dde);border-radius:14px;padding:0 12px;margin:0 0 10px;background:var(--raise,#fff)}.znd>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;padding:11px 0;font-size:14px}.znd>summary::-webkit-details-marker{display:none}.znd>summary span{flex:1;min-width:0}.znd>summary small{display:block;font-size:12px;opacity:.75;margin-top:2px}.znd>summary:after{content:'';width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin:0 4px 3px 0;opacity:.6;transition:transform .15s}.znd[open]>summary:after{transform:rotate(-135deg);margin-bottom:-3px}.znd .zin{padding:0 0 10px}.znd details.zgf{margin-top:8px}.znd details.zgf>summary{cursor:pointer;font-weight:600;font-size:14px;padding:6px 0}
 .zlist{display:flex;flex-direction:column;gap:6px;margin-top:10px}.zhere{margin:0 0 4px;font-size:14px;display:flex;align-items:center;gap:6px}.zhere .ico{width:16px;height:16px}
 .zrow{display:flex;align-items:center;gap:10px;width:100%;text-align:left;font:inherit;color:inherit;background:var(--raise,#fff);border:1px solid var(--line,#dde);border-radius:12px;padding:9px 11px;cursor:pointer}
 .zrow.on{border-color:var(--sea,#1F4555);box-shadow:inset 0 0 0 1px var(--sea,#1F4555)}.zrow i{width:12px;height:12px;border-radius:50%;flex:none}.zrow span{flex:1;min-width:0}.zrow b{display:block;font-size:14px}.zrow small{display:block;font-size:12px;opacity:.75}.zrow em{font-style:normal;font-size:12.5px;font-weight:600;white-space:nowrap;opacity:.85}
@@ -1551,6 +1552,7 @@ function zDraw(fit){
     return `<button class="zrow${r===R?' on':''}" data-z="${r.id}"><i style="background:${ZCOL[i%ZCOL.length]}"></i><span><b>${esc(r.name)}</b><small>${r.main.length} paradas · ${n}/${r.main.length} hechas${r.km?' · '+esc(r.km):''}</small></span><em>${d==null?'':zFmt(d)}</em></button>`}).join('');
   $$('#zList [data-z]').forEach(b=>b.onclick=()=>setRoute(b.dataset.z,true))
   try{zNearby()}catch(e){console.error(e)}}
+let zNearOpen=false,zGfOpen=false;
 function zNearby(){
   const el=$('#zNear');if(!el)return;
   if(!zPos){el.innerHTML='<p class="fnote" style="margin:4px 0 8px">Pulsa «Ubicarme» y te digo en qué barrio estás y qué monumentos y sitios sin gluten tienes más cerca.</p>';return}
@@ -1567,15 +1569,17 @@ function zNearby(){
   const walk=d=>{const m=Math.max(1,Math.round(d*1.25/80));return m<60?m+' min andando':''};
   const cnt=PLACES.filter(p=>p.zone===z[0]).length;
   const gfn=GF.filter(p=>p.ll).map(p=>({p,d:distM(la,lo,p.ll[0],p.ll[1])})).sort((a,b)=>a.d-b.d).slice(0,3);
-  el.innerHTML=`<p class="zhere">${ico('pin')} ${head}</p>
+  const top=stops[0];const lvC={1:'var(--ok)',2:'#d9a441',3:'#d98a3d'};
+  el.innerHTML=`<details class="znd" id="zndMain"${zNearOpen?' open':''}><summary><span>${ico('pin')} ${head}<small>Lo más cercano: ${esc(top.s.name)}, ${zFmt(top.d)}</small></span></summary><div class="zin">
    <p class="fnote" style="margin:2px 0 6px">Zona aproximada, calculada con tu ubicación. Las distancias son en línea recta.</p>
-   <b class="zsub" style="display:block;margin:8px 0 4px">Lo más cercano a ti</b>
+   <b class="zsub" style="display:block;margin:8px 0 4px">Monumentos más cercanos</b>
    ${stops.slice(0,5).map(({s,d})=>{const r=routeOf[s.id];const i=ROUTES.indexOf(r);return `<button class="zrow" data-nsid="${s.id}"><i style="background:${ZCOL[i%ZCOL.length]}"></i><span><b>${esc(s.name)}</b><small>${esc(r.short)}${walk(d)?' · '+walk(d):''}</small></span><em>${zFmt(d)}</em></button>`}).join('')}
    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">
     <button class="chip" id="zGoRoute">Ver la ruta de ${esc(z[1])}</button>
     ${cnt?`<button class="chip" id="zGoFood">Dónde comer en ${esc(z[1])}</button>`:''}
    </div>
-   ${gfn.length?`<b class="zsub" style="display:block;margin:8px 0 4px">Sin gluten más cerca</b>${gfn.map(({p,d})=>`<button class="zrow" data-ngf="${esc(p.q)}" data-nz="${p.zone}"><i style="background:var(--ok)"></i><span><b>${esc(p.n)}</b><small>${esc(({1:'100 % sin gluten',2:'Menú sin gluten',3:'Opciones · precaución'})[p.l]||'')}</small></span><em>${zFmt(d)}</em></button>`).join('')}`:''}`;
+   ${gfn.length?`<details class="zgf" id="zndGf"${zGfOpen?' open':''}><summary>Sitios sin gluten cercanos (${gfn.length})</summary>${gfn.map(({p,d})=>`<button class="zrow" data-ngf="${esc(p.q)}" data-nz="${p.zone}"><i style="background:${lvC[p.l]||'var(--ok)'}"></i><span><b>${esc(p.n)}</b><small>${esc(({1:'100 % sin gluten',2:'Menú sin gluten',3:'Opciones · precaución'})[p.l]||'')}</small></span><em>${zFmt(d)}</em></button>`).join('')}</details>`:''}</div></details>`;
+  const dm=$('#zndMain');if(dm)dm.addEventListener('toggle',()=>{zNearOpen=dm.open});const dg=$('#zndGf');if(dg)dg.addEventListener('toggle',()=>{zGfOpen=dg.open});
   $$('#zNear [data-nsid]').forEach(b=>b.onclick=()=>{location.hash='p-'+b.dataset.nsid});
   const gr=$('#zGoRoute');if(gr)gr.onclick=()=>{setRoute(z[0]);const h=$('#hero');if(h)h.scrollIntoView({behavior:'smooth'})};
   const gf=$('#zGoFood');if(gf)gf.onclick=()=>{setRoute(z[0],true);location.hash='comer'};
