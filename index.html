@@ -1349,6 +1349,7 @@ button.go{border:0;background:transparent;cursor:pointer;padding:2px 0;font:inhe
 
    <div class="segpane" id="seg-rest">
     <div class="sec-title"><h2>Restaurantes</h2><span class="eyebrow">Por zona</span></div>
+    <div class="card intro gfnear" id="pNear"></div>
     <div class="filters zf" id="zfilters" role="group" aria-label="Zona"></div>
     <div class="filters" id="rfilters" role="group" aria-label="Filtrar restaurantes"></div>
     <div class="stack" id="places" style="gap:10px;margin-top:12px"></div>
@@ -2389,13 +2390,35 @@ function renderGfNear(msg){
     navigator.geolocation.getCurrentPosition(p=>{gfPos={lat:p.coords.latitude,lng:p.coords.longitude};gfNearOn=true;renderFood()},e=>{renderGfNear(typeof geoMsg==='function'?geoMsg(e):'No se pudo obtener tu ubicación.')},{enableHighAccuracy:false,timeout:20000,maximumAge:60000});
   };
 }
+let plNearOn=false,plMore=false;
+function renderPlNear(msg){
+  const el=$('#pNear');if(!el)return;
+  const nll=PLACES.filter(p=>p.ll).length;
+  el.innerHTML=`<div class="art" style="background:var(--sea-soft,#dbeaf0);color:var(--sea-2,#1d5f78)">${ico('locate')}</div><div><b>Restaurantes cerca de mí</b><span>${msg||(plNearOn&&gfPos?'Ordenados por distancia desde tu ubicación, de todas las zonas. Distancias en línea recta.':(nll?'Usa tu ubicación para ver primero los más cercanos.':'Aún no tenemos coordenadas de los restaurantes de esta ciudad.'))}</span></div>${nll?`<button class="go" id="plNearBtn">${plNearOn&&gfPos?'Volver a zonas':'Cerca de mí'}</button>`:''}`;
+  const b=$('#plNearBtn');if(b)b.onclick=()=>{
+    if(plNearOn&&gfPos){plNearOn=false;plMore=false;renderFood();return}
+    if(!navigator.geolocation){renderPlNear('Este navegador no comparte la ubicación.');return}
+    renderPlNear('Buscando tu ubicación…');
+    navigator.geolocation.getCurrentPosition(p=>{gfPos={lat:p.coords.latitude,lng:p.coords.longitude};plNearOn=true;renderFood()},e=>{renderPlNear(typeof geoMsg==='function'?geoMsg(e):'No se pudo obtener tu ubicación.')},{enableHighAccuracy:false,timeout:20000,maximumAge:60000});
+  };
+}
+function placeCard(p,d){return `<div class="card place"><div class="art" style="background:${grad(p.h)}">${ico(p.i)}</div><div style="min-width:0">${d!=null?`<span class="gfdist">${fmtDist(d)}</span>`:''}<div class="row"><b>${esc(p.n)}</b><button class="go" data-onmap="${esc(p.q)}" data-zone="${p.zone}">${ico('map')}Ver en el mapa</button></div><div class="mono" style="font-size:.7rem;color:var(--muted)">${esc(p.z)}</div><p>${esc(p.d)}</p>${p.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}${p.gf?'<span class="tag" style="background:var(--ok-soft);color:var(--ok)">Sin gluten</span>':''}<a class="gmaps" href="${mapsQ(p.q)}" target="_blank" rel="noopener">Abrir en Google Maps ↗</a></div></div>`}
 function renderFood(){
   zone=zone||R.id;
-  zoneChips($('#zfilters'),renderFood);zoneChips($('#gzfilters'),renderFood);
+  zoneChips($('#zfilters'),renderFood);zoneChips($('#gzfilters'),renderFood);renderPlNear();
   const CATS2=[...RCATS,...new Set(PLACES.flatMap(p=>p.t||[]).filter(t=>!RCATS.includes(t)))];$('#rfilters').innerHTML=CATS2.map(c=>`<button aria-pressed="${c===rcat}" data-rc="${c}">${c}</button>`).join('');
   $$('#rfilters [data-rc]').forEach(b=>b.onclick=()=>{rcat=b.dataset.rc;renderFood()});
-  const pl=PLACES.filter(p=>p.zone===zone&&(rcat==='Todo'||p.t.includes(rcat)));
-  $('#places').innerHTML=pl.length?pl.map(p=>`<div class="card place"><div class="art" style="background:${grad(p.h)}">${ico(p.i)}</div><div style="min-width:0"><div class="row"><b>${esc(p.n)}</b><button class="go" data-onmap="${esc(p.q)}" data-zone="${p.zone}">${ico('map')}Ver en el mapa</button></div><div class="mono" style="font-size:.7rem;color:var(--muted)">${esc(p.z)}</div><p>${esc(p.d)}</p>${p.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}${p.gf?'<span class="tag" style="background:var(--ok-soft);color:var(--ok)">Sin gluten</span>':''}<a class="gmaps" href="${mapsQ(p.q)}" target="_blank" rel="noopener">Abrir en Google Maps ↗</a></div></div>`).join(''):`<p class="empty">No hay sitios de este tipo en esta zona. Prueba con «Todo».</p>`;
+  const pl=PLACES.filter(p=>(plNearOn&&gfPos||p.zone===zone)&&(rcat==='Todo'||p.t.includes(rcat)));
+  if(plNearOn&&gfPos){
+    $('#zfilters').hidden=true;
+    const all=pl.filter(p=>p.ll).map(p=>({p,d:distM(gfPos.lat,gfPos.lng,p.ll[0],p.ll[1])})).sort((a,b)=>a.d-b.d);
+    const lim=plMore?all.length:15,sk=pl.length-all.length;
+    $('#places').innerHTML=(all.length&&all[0].d>25000?'<div class="card block"><p style="margin:0;color:var(--muted)">Parece que estás lejos de '+esc(CI.name)+'. Estos son los más cercanos de todos modos.</p></div>':'')+(all.length?all.slice(0,lim).map(x=>placeCard(x.p,x.d)).join('')+(all.length>lim?'<button class="go" id="plMoreBtn" style="margin:6px auto">Ver más ('+(all.length-lim)+')</button>':'')+(sk>0?'<p class="empty">'+sk+' sitios sin coordenadas no salen en esta lista.</p>':''):'<p class="empty">No hay sitios de este tipo con coordenadas. Prueba con «Todo».</p>');
+    const mb=$('#plMoreBtn');if(mb)mb.onclick=()=>{plMore=true;renderFood()};
+  }else{
+    $('#zfilters').hidden=false;
+    $('#places').innerHTML=pl.length?pl.map(p=>placeCard(p,null)).join(''):`<p class="empty">No hay sitios de este tipo en esta zona. Prueba con «Todo».</p>`;
+  }
   const LVL={1:"100 % sin gluten",2:"Menú sin gluten",3:"Opciones · precaución"};
   const gfCard=(p,d)=>`<div class="card place${p.far?' far':''}"><div class="art" style="background:${p.l===1?'var(--ok)':p.l===2?'var(--sea-2)':'var(--cay)'}">${ico(p.i)}</div><div style="min-width:0"><span class="gflevel l${p.l}">${LVL[p.l]}</span>${d!=null?`<span class="gfdist">${fmtDist(d)}</span>`:''}<div class="row"><b>${esc(p.n)}</b><button class="go" data-onmap="${esc(p.q)}" data-zone="${p.zone}">${ico('map')}Ver en el mapa</button></div><div class="mono" style="font-size:.7rem;color:var(--muted)">${esc(p.z)}</div><p>${esc(p.d)}</p><p class="note">${esc(p.note)}</p><a class="gmaps" href="${mapsQ(p.q)}" target="_blank" rel="noopener">Abrir en Google Maps ↗</a></div></div>`;
   renderGfNear();
