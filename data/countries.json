@@ -222,8 +222,8 @@
    {
     "id": "atenas",
     "name": "Atenas",
-    "routes": 3,
-    "stops": 18,
+    "routes": 4,
+    "stops": 23,
     "photo": "The Parthenon in Athens.jpg",
     "desc": "La Acrópolis y el Partenón, el ágora de Sócrates, Plaka y Monastiraki, el cambio de guardia y el estadio de mármol."
    }
